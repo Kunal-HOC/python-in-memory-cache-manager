@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "py-cache-manager"
+version = "0.1.0"
+description = "Python in-memory cache manager with LRU, LFU, TTL, and FIFO eviction policies"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.0"]
+
+[project.optional-dependencies]
+dashboard = [
+    "fastapi>=0.100",
+    "uvicorn[standard]>=0.23",
+]
+dev = [
+    "pytest>=8",
+    "pytest-cov",
+    "httpx>=0.24",
+    "fastapi>=0.100",
+    "uvicorn[standard]>=0.23",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cache Manager Dashboard</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <style>
+    body { background: #f8f9fa; }
+    .sidebar { min-height: 100vh; background: #212529; }
+    .sidebar .nav-link { color: #adb5bd; border-radius: 6px; }
+    .sidebar .nav-link:hover,
+    .sidebar .nav-link.active { background: #343a40; color: #fff; }
+    .stat-card { border: none; border-radius: 10px; }
+    .stat-card .card-body { padding: 1.25rem 1.5rem; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; }
+    #entries-table th { white-space: nowrap; }
+    .badge-cache-type { font-size: 0.7rem; vertical-align: middle; }
+    #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; }
+  </style>
+</head>
+<body>
+<div class="container-fluid p-0">
+  <div class="row g-0">
+
+    <!-- Sidebar -->
+    <nav class="col-auto sidebar px-3 py-4 d-flex flex-column" style="min-width:220px">
+      <div class="text-white fw-bold fs-5 mb-4 px-2">
+        Cache Manager
+      </div>
+      <ul class="nav flex-column gap-1" id="cache-list">
+        <li class="nav-item text-secondary px-2">Loading...</li>
+      </ul>
+    </nav>
+
+    <!-- Main panel -->
+    <main class="col p-4">
+      <div id="welcome" class="text-center text-secondary mt-5">
+        <p class="fs-4">Select a cache from the sidebar</p>
+      </div>
+
+      <div id="cache-panel" class="d-none">
+        <!-- Header -->
+        <div class="d-flex align-items-center justify-content-between mb-4">
+          <div>
+            <h4 class="mb-0" id="panel-name"></h4>
+            <span class="badge bg-secondary badge-cache-type" id="panel-type"></span>
+          </div>
+          <button class="btn btn-sm btn-outline-danger" id="btn-clear-all">
+            Clear All
+          </button>
+        </div>
+
+        <!-- Stats cards -->
+        <div class="row g-3 mb-4" id="stats-row">
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Hits</div>
+                <div class="stat-value text-success" id="stat-hits">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Misses</div>
+                <div class="stat-value text-danger" id="stat-misses">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Hit Rate</div>
+                <div class="stat-value text-primary" id="stat-hit-rate">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Evictions</div>
+                <div class="stat-value text-warning" id="stat-evictions">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Items</div>
+                <div class="stat-value" id="stat-items">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl-2">
+            <div class="card stat-card shadow-sm">
+              <div class="card-body">
+                <div class="text-muted small">Memory</div>
+                <div class="stat-value" id="stat-memory">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Entries table -->
+        <div class="card shadow-sm">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Entries</span>
+            <button class="btn btn-sm btn-outline-secondary" id="btn-refresh">Refresh</button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover mb-0" id="entries-table">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3">Key</th>
+                    <th>Value</th>
+                    <th style="width:80px"></th>
+                  </tr>
+                </thead>
+                <tbody id="entries-body">
+                  <tr><td colspan="3" class="text-center text-secondary py-4">No entries</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div><!-- /cache-panel -->
+    </main>
+
+  </div>
+</div>
+
+<!-- Toast notifications -->
+<div id="toast-container"></div>
+
+<!-- Confirm modal -->
+<div class="modal fade" id="confirm-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="confirm-title">Confirm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="confirm-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+  crossorigin="anonymous"
+></script>
+<script>
+  const API = '/api/caches';
+  let activeCacheName = null;
+  let confirmCallback = null;
+
+  // ── Utilities ──────────────────────────────────────────────────────
+
+  function fmtBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function toast(msg, type = 'success') {
+    const id = 'toast-' + Date.now();
+    const html = `
+      <div id="${id}" class="toast align-items-center text-bg-${type} border-0 mb-2" role="alert">
+        <div class="d-flex">
+          <div class="toast-body">${msg}</div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+      </div>`;
+    document.getElementById('toast-container').insertAdjacentHTML('beforeend', html);
+    const el = document.getElementById(id);
+    new bootstrap.Toast(el, { delay: 3000 }).show();
+    el.addEventListener('hidden.bs.toast', () => el.remove());
+  }
+
+  function confirm(title, body, cb) {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-body').textContent = body;
+    confirmCallback = cb;
+    new bootstrap.Modal(document.getElementById('confirm-modal')).show();
+  }
+
+  document.getElementById('confirm-ok').addEventListener('click', () => {
+    bootstrap.Modal.getInstance(document.getElementById('confirm-modal')).hide();
+    if (confirmCallback) confirmCallback();
+  });
+
+  // ── Sidebar ────────────────────────────────────────────────────────
+
+  async function loadSidebar() {
+    const res = await fetch(API);
+    if (!res.ok) return;
+    const caches = await res.json();
+    const ul = document.getElementById('cache-list');
+    ul.innerHTML = '';
+    if (caches.length === 0) {
+      ul.innerHTML = '<li class="nav-item text-secondary px-2 small">No caches registered</li>';
+      return;
+    }
+    caches.forEach(c => {
+      const li = document.createElement('li');
+      li.className = 'nav-item';
+      li.innerHTML = `
+        <a href="#" class="nav-link px-2 py-2 d-flex justify-content-between align-items-center"
+           data-name="${c.name}">
+          <span>${c.name}</span>
+          <span class="badge bg-secondary">${c.stats.current_items}</span>
+        </a>`;
+      li.querySelector('a').addEventListener('click', e => {
+        e.preventDefault();
+        selectCache(c.name);
+      });
+      ul.appendChild(li);
+    });
+    if (activeCacheName) {
+      ul.querySelectorAll('[data-name]').forEach(a => {
+        a.classList.toggle('active', a.dataset.name === activeCacheName);
+      });
+    }
+  }
+
+  // ── Cache panel ────────────────────────────────────────────────────
+
+  async function selectCache(name) {
+    activeCacheName = name;
+    document.querySelectorAll('#cache-list [data-name]').forEach(a => {
+      a.classList.toggle('active', a.dataset.name === name);
+    });
+    await refreshPanel();
+    document.getElementById('welcome').classList.add('d-none');
+    document.getElementById('cache-panel').classList.remove('d-none');
+  }
+
+  async function refreshPanel() {
+    if (!activeCacheName) return;
+    const res = await fetch(`${API}/${encodeURIComponent(activeCacheName)}`);
+    if (!res.ok) { toast('Failed to load cache', 'danger'); return; }
+    const data = await res.json();
+
+    document.getElementById('panel-name').textContent = data.name;
+    document.getElementById('panel-type').textContent = data.cache_type;
+
+    const s = data.stats;
+    document.getElementById('stat-hits').textContent = s.hits.toLocaleString();
+    document.getElementById('stat-misses').textContent = s.misses.toLocaleString();
+    document.getElementById('stat-hit-rate').textContent = (s.hit_rate * 100).toFixed(1) + '%';
+    document.getElementById('stat-evictions').textContent = s.evictions.toLocaleString();
+    document.getElementById('stat-items').textContent = s.current_items.toLocaleString();
+    document.getElementById('stat-memory').textContent = fmtBytes(s.current_memory_bytes);
+
+    renderEntries(data.entries);
+    loadSidebar();
+  }
+
+  function renderEntries(entries) {
+    const tbody = document.getElementById('entries-body');
+    if (entries.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="text-center text-secondary py-4">Cache is empty</td></tr>';
+      return;
+    }
+    tbody.innerHTML = entries.map(e => `
+      <tr>
+        <td class="ps-3 font-monospace small">${escHtml(e.key)}</td>
+        <td class="font-monospace small text-muted">${escHtml(e.value)}</td>
+        <td class="text-end pe-3">
+          <button class="btn btn-sm btn-outline-danger py-0 px-2 btn-delete"
+                  data-key="${escAttr(e.key)}">
+            Delete
+          </button>
+        </td>
+      </tr>`).join('');
+
+    tbody.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.addEventListener('click', () => deleteEntry(btn.dataset.key));
+    });
+  }
+
+  async function deleteEntry(key) {
+    confirm(
+      'Delete entry',
+      `Remove key "${key}" from cache "${activeCacheName}"?`,
+      async () => {
+        const res = await fetch(
+          `${API}/${encodeURIComponent(activeCacheName)}/entries/${encodeURIComponent(key)}`,
+          { method: 'DELETE' }
+        );
+        if (res.ok) {
+          toast(`Deleted key "${key}"`);
+          refreshPanel();
+        } else {
+          toast('Delete failed', 'danger');
+        }
+      }
+    );
+  }
+
+  document.getElementById('btn-clear-all').addEventListener('click', () => {
+    confirm(
+      'Clear cache',
+      `Flush ALL entries from "${activeCacheName}"? This cannot be undone.`,
+      async () => {
+        const res = await fetch(`${API}/${encodeURIComponent(activeCacheName)}`, { method: 'DELETE' });
+        if (res.ok) {
+          const data = await res.json();
+          toast(`Cleared ${data.cleared} item(s) from "${activeCacheName}"`);
+          refreshPanel();
+        } else {
+          toast('Clear failed', 'danger');
+        }
+      }
+    );
+  });
+
+  document.getElementById('btn-refresh').addEventListener('click', refreshPanel);
+
+  // ── Helpers ────────────────────────────────────────────────────────
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escAttr(s) {
+    return String(s).replace(/"/g, '&quot;');
+  }
+
+  // ── Bootstrap ──────────────────────────────────────────────────────
+
+  loadSidebar();
+</script>
+</body>
+</html>
